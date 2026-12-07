@@ -1,0 +1,12 @@
+{
+  "$comment": "Managed automatically when syncing with upstream. Do not edit by hand.",
+  "schema_version": 1,
+  "onboarding_type": "copied",
+  "action_type": "node",
+  "upstream": {
+    "repository": "tj-actions/changed-files",
+    "synced_tag": "v47.0.5",
+    "synced_commit": "22103cc46bda19c2b464ffe86db46df6922fd323",
+    "archived": false
+  }
+}
