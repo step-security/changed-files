@@ -5,8 +5,8 @@
   "action_type": "node",
   "upstream": {
     "repository": "tj-actions/changed-files",
-    "synced_tag": "v47.0.5",
-    "synced_commit": "22103cc46bda19c2b464ffe86db46df6922fd323",
+    "synced_tag": "v47.0.6",
+    "synced_commit": "9426d40962ed5378910ee2e21d5f8c6fcbf2dd96",
     "archived": false
   },
   "build": {
