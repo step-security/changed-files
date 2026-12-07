@@ -45,3 +45,39 @@ reason = "undici: CRLF injection via setCookie domain/unparsed parameters; actio
 [[IgnoredVulns]]
 id = "GHSA-vxpw-j846-p89q"
 reason = "undici: WebSocket continuation frame memory exhaustion; action does not use WebSockets"
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+reason = "glob: not bundled in dist/index.js; does not affect the action at runtime"
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+reason = "minimatch: not bundled in dist/index.js; does not affect the action at runtime"
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+reason = "minimatch: not bundled in dist/index.js; does not affect the action at runtime"
+
+[[IgnoredVulns]]
+id = "GHSA-gxm5-99cw-xjw9"
+reason = "@fastify/busboy: bundled via undici but only used for multipart/form-data parsing; action only makes outgoing REST calls to GitHub API and never parses multipart responses"
+
+[[IgnoredVulns]]
+id = "GHSA-x8mw-p69m-v3mx"
+reason = "@fastify/busboy: bundled via undici but only used for multipart/form-data parsing; action only makes outgoing REST calls to GitHub API and never parses multipart responses"
+
+[[IgnoredVulns]]
+id = "GHSA-2m5v-pch6-74hx"
+reason = "undici: TLS checkServerIdentity callback silently dropped via JSON serialization in Agent; action uses default TLS with no custom certificate verification callbacks"
+
+[[IgnoredVulns]]
+id = "GHSA-9fm3-97px-rjf6"
+reason = "undici: WebSocket PING/PONG memory exhaustion via malicious server; action does not use WebSockets"
+
+[[IgnoredVulns]]
+id = "GHSA-qrxm-fqhp-jwvm"
+reason = "undici: TLS 1.2 renegotiation crash via malicious server certificate; action only connects to GitHub API (trusted endpoint) which uses TLS 1.3 that does not support renegotiation"
+
+[[IgnoredVulns]]
+id = "GHSA-r53p-7pc4-xj5r"
+reason = "undici: retry interceptor response splitting; action uses @actions/http-client which does not use undici's retry interceptor"
