@@ -1,5 +1,6 @@
 {
   "name": "@step-security/changed-files",
+  "private": true,
   "version": "45.0.7",
   "description": "Github action to retrieve all (added, copied, modified, deleted, renamed, type changed, unmerged, unknown) files and directories.",
   "main": "lib/main.js",
@@ -27,6 +28,7 @@
     "github-actions"
   ],
   "author": "step-security",
+  "publisher": "step-security",
   "license": "MIT",
   "bugs": {
     "url": "https://github.com/step-security/changed-files/issues"
@@ -40,7 +42,8 @@
     "@stdlib/utils-convert-path": "^0.2.1",
     "lodash": "^4.17.21",
     "micromatch": "^4.0.5",
-    "yaml": "^2.3.1"
+    "yaml": "^2.3.1",
+    "axios": "^1.22.0"
   },
   "devDependencies": {
     "@types/jest": "^29.5.2",
@@ -60,5 +63,9 @@
     "prettier": "^3.0.0",
     "ts-jest": "^29.1.0",
     "typescript": "^5.1.3"
+  },
+  "engines": {
+    "node": ">=24",
+    "yarn": ">=1"
   }
 }
