@@ -1,7 +1,7 @@
 {
   "name": "@step-security/changed-files",
   "private": true,
-  "version": "45.0.7",
+  "version": "47.0.6",
   "description": "Github action to retrieve all (added, copied, modified, deleted, renamed, type changed, unmerged, unknown) files and directories.",
   "main": "lib/main.js",
   "publishConfig": {
