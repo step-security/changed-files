@@ -9,8 +9,12 @@ on:
       script:
         description: "Script to run for the release"
         required: false
-        default: "yarn build"
-      
+        default: "yarn all"
+      node_version:
+        description: "Specify Node.js version (e.g., '18', '20', 'lts/*')"
+        required: false
+        default: "24"
+
 permissions:
   contents: read
 
@@ -24,3 +28,4 @@ jobs:
     with:
       tag: "${{ github.event.inputs.tag }}"
       script: "${{ github.event.inputs.script }}"
+      node_version: "${{ github.event.inputs.node_version }}"
