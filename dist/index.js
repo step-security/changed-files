@@ -52,7 +52,7 @@ const micromatch_1 = __importDefault(__nccwpck_require__(8785));
 const path = __importStar(__nccwpck_require__(6928));
 const changedFilesOutput_1 = __nccwpck_require__(5148);
 const utils_1 = __nccwpck_require__(9277);
-const processChangedFiles = async ({ filePatterns, allDiffFiles, inputs, yamlFilePatterns, workingDirectory }) => {
+const processChangedFiles = async ({ filePatterns, allDiffFiles, inputs, yamlFilePatterns, patches, workingDirectory }) => {
     if (filePatterns.length > 0) {
         core.startGroup('changed-files-patterns');
         const allFilteredDiffFiles = await (0, utils_1.getFilteredChangedFiles)({
@@ -61,6 +61,7 @@ const processChangedFiles = async ({ filePatterns, allDiffFiles, inputs, yamlFil
         });
         core.debug(`All filtered diff files: ${JSON.stringify(allFilteredDiffFiles)}`);
         await (0, changedFilesOutput_1.setOutputsAndGetModifiedAndChangedFilesStatus)({
+            patches,
             allDiffFiles,
             allFilteredDiffFiles,
             inputs,
@@ -81,6 +82,7 @@ const processChangedFiles = async ({ filePatterns, allDiffFiles, inputs, yamlFil
             });
             core.debug(`All filtered diff files for ${key}: ${JSON.stringify(allFilteredDiffFiles)}`);
             const { anyChanged, anyModified } = await (0, changedFilesOutput_1.setOutputsAndGetModifiedAndChangedFilesStatus)({
+                patches,
                 allDiffFiles,
                 allFilteredDiffFiles,
                 inputs,
@@ -111,6 +113,7 @@ const processChangedFiles = async ({ filePatterns, allDiffFiles, inputs, yamlFil
     if (filePatterns.length === 0 && Object.keys(yamlFilePatterns).length === 0) {
         core.startGroup('changed-files-all');
         await (0, changedFilesOutput_1.setOutputsAndGetModifiedAndChangedFilesStatus)({
+            patches,
             allDiffFiles,
             allFilteredDiffFiles: allDiffFiles,
             inputs,
@@ -418,7 +421,7 @@ const getAllChangeTypeFiles = async ({ inputs, changedFiles }) => {
     };
 };
 exports.getAllChangeTypeFiles = getAllChangeTypeFiles;
-const getChangedFilesFromGithubAPI = async ({ inputs }) => {
+const getChangedFilesFromGithubAPI = async ({ inputs, patches }) => {
     var _a;
     const octokit = github.getOctokit(inputs.token, {
         baseUrl: inputs.apiUrl
@@ -452,6 +455,7 @@ const getChangedFilesFromGithubAPI = async ({ inputs }) => {
         unchanged: ChangeTypeEnum.Unmerged
     };
     for await (const item of paginatedResponse) {
+        patches === null || patches === void 0 ? void 0 : patches.set(item.filename, item);
         const changeType = statusMap[item.status] || ChangeTypeEnum.Unknown;
         if (changeType === ChangeTypeEnum.Renamed) {
             if (inputs.outputRenamedFilesAsDeletedAndAdded) {
@@ -519,11 +523,15 @@ exports.setOutputsAndGetModifiedAndChangedFilesStatus = void 0;
 const core = __importStar(__nccwpck_require__(7484));
 const path_1 = __importDefault(__nccwpck_require__(6928));
 const changedFiles_1 = __nccwpck_require__(5145);
+const lineRanges_1 = __nccwpck_require__(3202);
 const utils_1 = __nccwpck_require__(9277);
 const getArrayFromPaths = (paths, inputs) => {
     return Array.isArray(paths) ? paths : paths.split(inputs.separator);
 };
-const setOutputsAndGetModifiedAndChangedFilesStatus = async ({ allDiffFiles, allFilteredDiffFiles, inputs, filePatterns = [], outputPrefix = '', workingDirectory }) => {
+const setOutputsAndGetModifiedAndChangedFilesStatus = async ({ allDiffFiles, allFilteredDiffFiles, patches, inputs, filePatterns = [], outputPrefix = '', workingDirectory }) => {
+    if (patches) {
+        core.setOutput((0, utils_1.getOutputKey)('changed_line_ranges', outputPrefix), (0, lineRanges_1.changedLineRanges)(Object.values(allFilteredDiffFiles).flat(), patches));
+    }
     const addedFiles = await (0, changedFiles_1.getChangeTypeFiles)({
         inputs,
         changedFiles: allFilteredDiffFiles,
@@ -1809,6 +1817,75 @@ exports.getInputs = getInputs;
 
 /***/ }),
 
+/***/ 3202:
+/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+
+"use strict";
+
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.changedLineRanges = changedLineRanges;
+const coordinates_1 = __nccwpck_require__(12);
+function append(ranges, line) {
+    const last = ranges[ranges.length - 1];
+    if (last && last[1] + 1 === line)
+        last[1] = line;
+    else
+        ranges.push([line, line]);
+}
+// Keep the preview small relative to the runner's job output budget. A
+// partial response must never be mistaken for proof a line didn't change.
+function changedLineRanges(files, patches) {
+    const entries = [];
+    let remaining = 32000;
+    let truncated = false;
+    for (const matched of files) {
+        // Glob filtering normalizes to platform separators. The API always
+        // returns repository-relative paths with forward slashes.
+        const path = process.platform === 'win32' && !patches.has(matched)
+            ? matched.split('\\').join('/')
+            : matched;
+        const file = patches.get(path);
+        const added = [];
+        const removed = [];
+        let additions = 0;
+        let deletions = 0;
+        if (file === null || file === void 0 ? void 0 : file.patch) {
+            for (const row of (0, coordinates_1.patchCoordinates)(file.patch)) {
+                if (row.type === 'added') {
+                    append(added, row.newLine);
+                    additions++;
+                }
+                else if (row.type === 'removed') {
+                    append(removed, row.oldLine);
+                    deletions++;
+                }
+                if (added.length + removed.length >= 256)
+                    break;
+            }
+        }
+        const complete = Boolean((file === null || file === void 0 ? void 0 : file.patch) &&
+            additions === file.additions &&
+            deletions === file.deletions);
+        const entry = JSON.stringify({
+            path,
+            previousPath: file === null || file === void 0 ? void 0 : file.previous_filename,
+            added,
+            removed,
+            complete
+        }).replace(/[$&'()`<>|;!]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
+        remaining -= entry.length + 1;
+        if (remaining < 0) {
+            truncated = true;
+            break;
+        }
+        entries.push(entry);
+    }
+    return `{"truncated":${truncated},"files":[${entries.join(',')}]}`;
+}
+
+
+/***/ }),
+
 /***/ 5915:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
@@ -2048,12 +2125,15 @@ const getChangedFilesFromLocalGitHistory = async ({ inputs, env, workingDirector
     }
 };
 const getChangedFilesFromRESTAPI = async ({ inputs, filePatterns, yamlFilePatterns }) => {
+    const patches = new Map();
     const allDiffFiles = await (0, changedFiles_1.getChangedFilesFromGithubAPI)({
+        patches,
         inputs
     });
     core.debug(`All diff files: ${JSON.stringify(allDiffFiles)}`);
     core.info('All Done!');
     await (0, changedFiles_1.processChangedFiles)({
+        patches,
         filePatterns,
         allDiffFiles,
         inputs,
@@ -71685,6 +71765,61 @@ exports.visit = visit;
 exports.visitAsync = visitAsync;
 
 
+/***/ }),
+
+/***/ 12:
+/***/ ((__unused_webpack___webpack_module__, __webpack_exports__, __nccwpck_require__) => {
+
+"use strict";
+__nccwpck_require__.r(__webpack_exports__);
+/* harmony export */ __nccwpck_require__.d(__webpack_exports__, {
+/* harmony export */   patchCoordinates: () => (/* binding */ patchCoordinates)
+/* harmony export */ });
+/**
+ * Iterate actual rows of a single-file unified patch, including partial host API hunks.
+ * The iterator does not assert completeness or validate the patch against a commit.
+ */
+function* patchCoordinates(patch) {
+  if (typeof patch !== 'string') throw new TypeError('expected a file patch')
+  let left = 0, right = 0, oldLine = 0, newLine = 0
+  let cursor = 0
+  while (cursor < patch.length) {
+    const end = patch.indexOf('\n', cursor)
+    const row = patch.slice(cursor, end === -1 ? patch.length : end).replace(/\r$/, '')
+    cursor = end === -1 ? patch.length : end + 1
+    if (row.startsWith('@@')) {
+      left = right = 0
+      const h = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(row)
+      if (!h) continue
+      oldLine = Number(h[1])
+      newLine = Number(h[3])
+      left = Number(h[2] ?? 1)
+      right = Number(h[4] ?? 1)
+      if ((left && !oldLine) || (right && !newLine) ||
+          !Number.isSafeInteger(oldLine + left) || !Number.isSafeInteger(newLine + right)) {
+        left = right = 0
+      }
+      continue
+    }
+    if ((!left && !right) || row.startsWith('\\')) continue
+    if (row.startsWith('+') && right) {
+      right--
+      yield { type: 'added', oldLine: null, newLine: newLine++ }
+    } else if (row.startsWith('-') && left) {
+      left--
+      yield { type: 'removed', oldLine: oldLine++, newLine: null }
+    } else if ((row.startsWith(' ') || row === '') && left && right) {
+      // diff.suppressBlankEmpty drops the prefix on empty context lines.
+      left--
+      right--
+      yield { type: 'context', oldLine: oldLine++, newLine: newLine++ }
+    } else {
+      left = right = 0
+    }
+  }
+}
+
+
 /***/ })
 
 /******/ 	});
@@ -71723,6 +71858,34 @@ exports.visitAsync = visitAsync;
 /******/ 	}
 /******/ 	
 /************************************************************************/
+/******/ 	/* webpack/runtime/define property getters */
+/******/ 	(() => {
+/******/ 		// define getter functions for harmony exports
+/******/ 		__nccwpck_require__.d = (exports, definition) => {
+/******/ 			for(var key in definition) {
+/******/ 				if(__nccwpck_require__.o(definition, key) && !__nccwpck_require__.o(exports, key)) {
+/******/ 					Object.defineProperty(exports, key, { enumerable: true, get: definition[key] });
+/******/ 				}
+/******/ 			}
+/******/ 		};
+/******/ 	})();
+/******/ 	
+/******/ 	/* webpack/runtime/hasOwnProperty shorthand */
+/******/ 	(() => {
+/******/ 		__nccwpck_require__.o = (obj, prop) => (Object.prototype.hasOwnProperty.call(obj, prop))
+/******/ 	})();
+/******/ 	
+/******/ 	/* webpack/runtime/make namespace object */
+/******/ 	(() => {
+/******/ 		// define __esModule on exports
+/******/ 		__nccwpck_require__.r = (exports) => {
+/******/ 			if(typeof Symbol !== 'undefined' && Symbol.toStringTag) {
+/******/ 				Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
+/******/ 			}
+/******/ 			Object.defineProperty(exports, '__esModule', { value: true });
+/******/ 		};
+/******/ 	})();
+/******/ 	
 /******/ 	/* webpack/runtime/node module decorator */
 /******/ 	(() => {
 /******/ 		__nccwpck_require__.nmd = (module) => {
