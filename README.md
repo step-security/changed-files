@@ -734,6 +734,21 @@ To access more examples, navigate to the [Examples](#examples-) section.
 >         For example, if you use `test` as the key, you can access outputs like `added_files`, `any_changed`, and so on by prefixing them with the key `test_added_files` or `test_any_changed` etc.
 
 ## Outputs 📤
+In REST mode, `changed_line_ranges` reports inclusive line intervals for matched
+files. YAML filters apply their usual output prefix. A replacement might give
+
+```json
+{"truncated":false,"files":[{"path":"src/a.ts","added":[[5,6]],"removed":[[5,5]],"complete":true}]}
+```
+
+Use additions on the PR head and removals on the base (at `previousPath` for a
+rename). The preview is bounded to 256 intervals per file and about 32,000
+characters per output. Fall back to file-level checks for missing files,
+`truncated: true` or `complete: false`. No patch text is included. Treat paths
+as untrusted. Pass this JSON step output via an environment variable and parse
+it as data instead of interpolating it into a shell script. Local Git mode is
+unchanged.
+
 
 <!-- AUTO-DOC-OUTPUT:START - Do not remove or modify this section -->
 
