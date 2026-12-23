@@ -14,6 +14,11 @@
     "sourceType": "module",
     "project": "./tsconfig.json"
   },
+  "settings": {
+    "import/resolver": {
+      "node": {"extensions": [".js", ".mjs", ".ts", ".json", ".node"]}
+    }
+  },
   "rules": {
     "i18n-text/no-en": "off",
     "eslint-comments/no-use": "off",
